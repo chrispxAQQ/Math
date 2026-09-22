@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alyssa 数学同类练习</title>
+<style>
+  :root{
+    --bg:#f4f6fb; --card:#ffffff; --ink:#1e2734; --muted:#5d6879;
+    --line:#e4e9f2; --line2:#eef2f8;
+    --primary:#3b6ef6; --primary-soft:#e9f0fe;
+    --sim:#7c4dff; --sim-soft:#f2ecff;
+    --var:#e8890c; --var-soft:#fff5e4;
+    --ok:#0f9d58; --ok-soft:#e8f7ef;
+    --shadow:0 1px 2px rgba(29,45,75,.06), 0 8px 24px rgba(29,45,75,.06);
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Helvetica Neue",Arial,sans-serif;
+    line-height:1.7; font-size:16px;
+  }
+  .wrap{max-width:920px; margin:0 auto; padding:32px 20px 72px;}
+
+  header.page{text-align:center; padding:14px 0 26px;}
+  header.page h1{
+    margin:0 0 8px; font-size:29px; letter-spacing:.5px;
+    background:linear-gradient(92deg,#3b6ef6,#7c4dff 60%,#e8890c);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  header.page .sub{color:var(--muted); font-size:14.5px;}
+
+  .toolbar{display:flex; justify-content:center; gap:10px; margin:18px 0 6px; flex-wrap:wrap;}
+  button.util{
+    font:inherit; font-size:14px; cursor:pointer; color:var(--primary);
+    background:#fff; border:1px solid var(--line); border-radius:10px;
+    padding:8px 16px; box-shadow:var(--shadow); transition:.15s;
+  }
+  button.util:hover{background:var(--primary-soft); border-color:#c9dafd;}
+  button.util:active{transform:translateY(1px);}
+
+  .src{margin-top:34px;}
+  .src > h2{
+    font-size:17px; margin:0 0 14px; padding-left:12px;
+    color:#2b3550; border-left:4px solid var(--primary); letter-spacing:.3px;
+  }
+  .src > h2 .cnt{font-size:13px; color:var(--muted); font-weight:400; margin-left:8px;}
+
+  .qcard{
+    background:var(--card); border:1px solid var(--line); border-radius:16px;
+    box-shadow:var(--shadow); padding:22px 22px 18px; margin-bottom:22px;
+  }
+  .qcard .qhead{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;}
+  .qno{font-size:15px; font-weight:700; color:#fff; background:var(--primary);
+       border-radius:8px; padding:3px 12px;}
+  .tag{font-size:12.5px; border-radius:999px; padding:3px 11px; font-weight:600;}
+  .tag.kp{background:var(--primary-soft); color:#2b52c9;}
+  .tag.lv{background:#eef1f6; color:#5d6879;}
+
+  .block{border-left:4px solid var(--line); padding:2px 0 2px 16px; margin:16px 0;}
+  .block.orig{border-left-color:var(--primary);}
+  .block.sim{border-left-color:var(--sim); background:linear-gradient(90deg,var(--sim-soft),transparent 62%); border-radius:0 10px 10px 0; padding-top:10px; padding-bottom:10px;}
+  .block.var{border-left-color:var(--var); background:linear-gradient(90deg,var(--var-soft),transparent 62%); border-radius:0 10px 10px 0; padding-top:10px; padding-bottom:10px;}
+
+  .blabel{font-size:13px; font-weight:700; letter-spacing:.4px; margin-bottom:6px;}
+  .block.orig .blabel{color:var(--primary);}
+  .block.sim  .blabel{color:var(--sim);}
+  .block.var  .blabel{color:var(--var);}
+
+  .qtext{font-size:16.5px; margin:0; font-family:Georgia,"Times New Roman","Songti SC",serif;}
+  .qtext + .qtext{margin-top:6px;}
+  .num{font-variant-numeric:tabular-nums; font-weight:600; color:#12408f; white-space:nowrap;}
+  .block.sim .num{color:#5a2fd0;}
+  .block.var .num{color:#a35f05;}
+
+  details.ans{
+    margin-top:12px; border:1px solid var(--line2); border-radius:12px;
+    background:#fbfcfe; overflow:hidden;
+  }
+  details.ans[open]{background:#fff; border-color:var(--line);}
+  details.ans > summary{
+    cursor:pointer; list-style:none; padding:11px 16px; font-size:14px; font-weight:600;
+    color:var(--ok); background:var(--ok-soft); display:flex; align-items:center; gap:8px; user-select:none;
+  }
+  details.ans > summary::-webkit-details-marker{display:none;}
+  details.ans > summary::before{content:"▸"; display:inline-block; transition:.15s; font-size:13px;}
+  details.ans[open] > summary::before{transform:rotate(90deg);}
+  .ansbody{padding:14px 18px 16px; font-size:15px; color:#2a3444;}
+  .ansbody .final{
+    display:inline-block; margin-top:10px; font-weight:700; color:var(--ok);
+    background:var(--ok-soft); border-radius:8px; padding:4px 12px;
+  }
+  .ansbody ol{margin:6px 0 0; padding-left:20px;}
+  .ansbody li{margin:4px 0;}
+  .ansbody .calc{font-family:Georgia,"Times New Roman",serif; font-size:15.5px;}
+
+  /* 相似题 / 变式题：题目直接显示（彩色左边框区分），标题句折叠进答案 */
+  .ex{border:1px solid var(--line); border-left:4px solid var(--line); border-radius:10px;
+      padding:14px 16px; margin:14px 0; background:#fff;}
+  .ex.sim{border-left-color:var(--sim); background:linear-gradient(90deg,var(--sim-soft),#fff 55%);}
+  .ex.var{border-left-color:var(--var); background:linear-gradient(90deg,var(--var-soft),#fff 55%);}
+  .ex .qtext{font-size:16.5px; line-height:1.75; color:#222; margin:0;}
+
+  .kn-title{font-size:13.5px; font-weight:700; letter-spacing:.3px; margin:0 0 10px;
+            padding-bottom:8px; border-bottom:1px dashed var(--line);}
+  .kn-title.sim{color:var(--sim);}
+  .kn-title.var{color:var(--var);}
+
+  footer{text-align:center; color:#9aa5b6; font-size:13px; margin-top:40px;}
+
+  @media (max-width:560px){
+    .wrap{padding:20px 13px 56px;}
+    header.page h1{font-size:23px;}
+    .qcard{padding:17px 15px 14px; border-radius:13px;}
+    .qtext{font-size:15.5px;}
+  }
+  @media print{
+    body{background:#fff;} .toolbar{display:none;}
+    .qcard{box-shadow:none; break-inside:avoid;} details.ans{break-inside:avoid;}
+    details.ans > summary{display:none;} details.ans .ansbody{display:block !important; padding:6px 0 0;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="page">
+    <h1>Alyssa 数学同类练习</h1>
+    <div class="sub">错题举一反三 · 原题 → 相似题 → 变式题 &nbsp;|&nbsp; 月份：{{MONTH}}</div>
+    <div class="toolbar">
+      <button class="util" id="toggleAll">展开全部答案</button>
+      <button class="util" onclick="window.print()">打印本页</button>
+    </div>
+  </header>
+
+  <div id="sheets">
+    <!-- INSERT SECTIONS HERE -->
+  </div>
+
+  <footer>仅提取印刷体题目内容（已忽略手写解答）· 供 Alyssa 举一反三练习使用</footer>
+</div>
+
+<script>
+(function(){
+  var btn = document.getElementById('toggleAll');
+  var open = false;
+  btn.addEventListener('click', function(){
+    open = !open;
+    document.querySelectorAll('details.ans').forEach(function(d){ d.open = open; });
+    btn.textContent = open ? '收起全部答案' : '展开全部答案';
+  });
+})();
+</script>
+</body>
+</html>
+
+<!-- ================= 题目区块模板（每张图复制一个 <section>，每题复制一个 <article>） =================
+<section class="src">
+  <h2>图片 X<span class="cnt">共 N 题 · 无图形/含图形</span></h2>
+
+  <article class="qcard">
+    <div class="qhead">
+      <span class="qno">原题 K</span>
+      <span class="tag kp">考点：在此填写</span>
+      <span class="tag lv">难度 ★★☆</span>
+    </div>
+
+    <!-- 原题：保留为可见题目 + 自己的收起答案 -->
+    <div class="block orig">
+      <div class="blabel">原题</div>
+      <p class="qtext">在此粘贴印刷体原题（数字用 <span class="num">9,950</span> 包裹）</p>
+    </div>
+    <details class="ans">
+      <summary>原题答案与解题过程</summary>
+      <div class="ansbody">
+        <p style="margin:0 0 6px;color:#5d6879;font-size:14px;">思路：…</p>
+        <ol><li>…</li></ol>
+        <span class="final">答案：…</span>
+      </div>
+    </details>
+
+    <!-- 相似题：题目【直接显示】，不要写"相似题"标题 -->
+    <div class="ex ex-sim">
+      <p class="qtext">相似题正文（同考点、同难度；不要写"相似题"标题）</p>
+    </div>
+    <details class="ans">
+      <summary>相似题答案与解题过程</summary>
+      <div class="ansbody">
+        <div class="kn-title sim">相似题（同考点、同难度）</div>
+        <ol><li>…</li></ol>
+        <span class="final">答案：…</span>
+      </div>
+    </details>
+
+    <!-- 变式题：题目【直接显示】，不要写"变式题"标题 -->
+    <div class="ex ex-var">
+      <p class="qtext">变式题正文（换情境/条件；不要写"变式题"标题）</p>
+    </div>
+    <details class="ans">
+      <summary>变式题答案与解题过程</summary>
+      <div class="ansbody">
+        <div class="kn-title var">变式题（换情境/条件，考查同一能力）</div>
+        <ol><li>…</li></ol>
+        <span class="final">答案：…</span>
+      </div>
+    </details>
+  </article>
+</section>
+-->
