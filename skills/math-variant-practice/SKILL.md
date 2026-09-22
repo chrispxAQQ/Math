@@ -55,9 +55,38 @@ careful reading of the original does.
 - If already PNG/JPG, read directly.
 - Read the image. **Extract only the printed (typeset) problem text. Ignore the child's handwritten
   answers/scribbles entirely.** If a problem contains a figure/diagram, transcribe it faithfully in
-  words (shape, labels, given numbers) — do not omit it.
+  words (shape, labels, given numbers) — do not omit it. For the full geometric-figure workflow
+  (how to *draw* the diagram, not just describe it), see **§1b** below.
 - For tall/wide photos where small print is hard to read, crop regions with PIL and re-read to
   verify the exact wording and to confirm the bottom edge (no cut-off question).
+
+### 1b. Geometric figures — reproduce as inline SVG (not CSS boxes)
+
+When a problem carries a diagram (two squares sharing an edge, composite shapes, number lines,
+coordinate grids, etc.), **do not** ship it as a gray "(Figure: …)" text note. Reproduce the actual
+shape with inline **SVG** so the child can see and solve it straight from the picture.
+
+- **Read the figure:** identify shape types (square / rect / circle / triangle / polygon / ellipse),
+  relative positions, size ratios, and spatial relations (containment / adjacency / alignment /
+  nesting). Note any given lengths and labels (a, b, A/B/C …).
+- **Reproduce faithfully with SVG** (preferred over CSS `div`+`border-radius`, which drifts on
+  circles/ellipses and rotated angles):
+  - Give each shape an exact coordinate `(x, y)` and size, and lock the whole layout with one
+    `viewBox` so **shape + ratio + spatial relation** all stay correct and on-proportion.
+  - Use `fill="#fff"` (or a light tint) + a dark `stroke` + `stroke-width` ~2–2.5 so it reads on a
+    light page. Add `<text>` labels (e.g. `a`, `b`, `A/B/C`) only when the problem names them, and keep
+    those labels consistent with the 题面 and 答案.
+  - Inline the styles on each element (don't rely on a shared CSS class) so the SVG renders anywhere,
+    including an already-generated worksheet file. Wrap the `<svg>` in a centered
+    `<div style="text-align:center">` and add a one-line Chinese caption (shape list + ratio/relation)
+    as a cross-check for parent and model.
+- **Where to embed in the worksheet:**
+  - Inside the original problem's `.block.orig` (replace any gray 图形描述 box).
+  - Inside **every** 相似题 / 变式题 that references "the figure" — embed the *same* SVG (the drawing
+    carries no numbers; the numbers live in the problem text). Never leave a `(Figure: …)` placeholder.
+- **Verify the figure against the math:** e.g. for "3 squares, total area 142, A largest in the middle",
+  the drawn sizes (B smallest, A largest, C middle) must match the solved sides (5/9/6). If a figure
+  can't be measured precisely, say so in the caption and keep the problem solvable from text.
 
 ### 2. Judge the number of problems per image
 
