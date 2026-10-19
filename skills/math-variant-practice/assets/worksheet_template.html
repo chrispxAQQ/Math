@@ -40,6 +40,13 @@
   button.util:hover{background:var(--primary-soft); border-color:#c9dafd;}
   button.util:active{transform:translateY(1px);}
 
+  /* 练习标记 · 汇总条 */
+  .marksum{display:flex; gap:14px; justify-content:center; flex-wrap:wrap;
+           margin:10px 0 4px; font-size:13.5px; color:var(--muted);}
+  .marksum .ms-item{background:#fff; border:1px solid var(--line); border-radius:999px;
+                    padding:5px 15px; box-shadow:var(--shadow);}
+  .marksum b{color:#2b3550; font-size:15px; margin-left:4px;}
+
   .src{margin-top:34px;}
   .src > h2{
     font-size:17px; margin:0 0 14px; padding-left:12px;
@@ -73,6 +80,19 @@
   .num{font-variant-numeric:tabular-nums; font-weight:600; color:#12408f; white-space:nowrap;}
   .block.sim .num{color:#5a2fd0;}
   .block.var .num{color:#a35f05;}
+
+  /* 练习标记 · 每题底部标记条 */
+  .markbar{display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+           margin-top:14px; padding-top:11px; border-top:1px dashed var(--line); font-size:13px;}
+  .markbar .mlabel{color:var(--muted); font-weight:600;}
+  .mbtn{font:inherit; font-size:13px; cursor:pointer; border-radius:999px; padding:4px 14px;
+        border:1px solid var(--line); background:#fff; color:#5d6879; transition:.12s;}
+  .mbtn:hover{border-color:#c9dafd;}
+  .mbtn.m-master.is-on{background:var(--ok-soft); color:var(--ok); border-color:var(--ok);}
+  .mbtn.m-retry.is-on{background:var(--var-soft); color:var(--var); border-color:var(--var);}
+  .mbtn.m-clear.is-on{background:#eef1f6; color:#5d6879; border-color:#cdd5e1;}
+  .mstate{color:var(--muted); font-size:12.5px;}
+  .mstate b{color:#2b3550; font-weight:600;}
 
   details.ans{
     margin-top:12px; border:1px solid var(--line2); border-radius:12px;
@@ -122,7 +142,7 @@
   }
 </style>
 </head>
-<body>
+<body data-sheet="{{SHEET}}">
 <div class="wrap">
 
   <header class="page">
@@ -131,6 +151,13 @@
     <div class="toolbar">
       <button class="util" id="toggleAll">展开全部答案</button>
       <button class="util" onclick="window.print()">打印本页</button>
+      <button class="util" id="exportMarks">导出进度</button>
+      <button class="util" id="importMarks">导入进度</button>
+    </div>
+    <div class="marksum" id="markSummary">
+      <span class="ms-item">已掌握 <b class="ms-m">0</b></span>
+      <span class="ms-item">再练 <b class="ms-r">0</b></span>
+      <span class="ms-item">未标记 <b class="ms-n">0</b></span>
     </div>
   </header>
 
@@ -152,6 +179,113 @@
   });
 })();
 </script>
+
+<script>
+(function(){
+  /* ===== 练习标记功能 =====
+     数据存放：localStorage 键 "avp_marks_v1"，值为对象：
+       { "<SHEET>:<SRC>:<qno>:<type>": { state:"mastered"|"retry", dates:["2026-10-19", ...] }, ... }
+     - state 为当前标记（已掌握 mastered / 再练 retry）
+     - dates 为练习日期历史（ISO，当天重复点击不重复记录）
+     每个题块的 data-pid 格式：<SRC>:<qno>:<type>（type ∈ orig/sim/var）
+     整张表用 body[data-sheet] 作命名空间前缀，避免不同月份的本地文件共享存储时冲突。 */
+  var SHEET = (document.body.getAttribute('data-sheet') || 'default').trim();
+  var KEY = 'avp_marks_v1';
+  function load(){ try{ return JSON.parse(localStorage.getItem(KEY)) || {}; }catch(e){ return {}; } }
+  function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
+  function today(){
+    var d=new Date();
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }
+  function bars(){ return document.querySelectorAll('.markbar'); }
+  function fullKey(pid){ return SHEET + ':' + pid; }
+  function fmtDates(arr){
+    if(!arr || !arr.length) return '';
+    return ' · 最近练习 <b>'+arr[arr.length-1]+'</b> · 共 '+arr.length+' 次';
+  }
+  function paint(bar, rec){
+    var state = (rec && rec.state) ? rec.state : 'none';
+    var dates = (rec && rec.dates) ? rec.dates : [];
+    bar.querySelectorAll('.mbtn').forEach(function(b){
+      b.classList.toggle('is-on', b.getAttribute('data-state') === state);
+    });
+    var st = bar.querySelector('.mstate');
+    if(state === 'none'){ st.innerHTML = ''; }
+    else {
+      var label = (state === 'mastered') ? '已掌握' : '再练';
+      st.innerHTML = label + fmtDates(dates);
+    }
+  }
+  // 1) 还原已有标记
+  var data = load();
+  bars().forEach(function(bar){ paint(bar, data[fullKey(bar.getAttribute('data-pid'))]); });
+  // 2) 点击切换
+  bars().forEach(function(bar){
+    bar.addEventListener('click', function(e){
+      var mbtn = e.target.closest('.mbtn'); if(!mbtn) return;
+      var state = mbtn.getAttribute('data-state');
+      var key = fullKey(bar.getAttribute('data-pid'));
+      var d = load();
+      if(state === 'none'){ delete d[key]; }
+      else {
+        var rec = d[key] || {state:state, dates:[]};
+        rec.state = state;
+        if(!rec.dates) rec.dates = [];
+        var t = today();
+        if(rec.dates[rec.dates.length-1] !== t) rec.dates.push(t); // 当天不重复记录
+        d[key] = rec;
+      }
+      save(d);
+      paint(bar, d[key]);
+      refreshSummary();
+    });
+  });
+  // 3) 顶部汇总
+  function refreshSummary(){
+    var d = load(); var m=0, r=0, n=0;
+    bars().forEach(function(bar){
+      var rec = d[fullKey(bar.getAttribute('data-pid'))];
+      if(rec && rec.state === 'mastered') m++;
+      else if(rec && rec.state === 'retry') r++;
+      else n++;
+    });
+    var el;
+    el = document.querySelector('#markSummary .ms-m'); if(el) el.textContent = m;
+    el = document.querySelector('#markSummary .ms-r'); if(el) el.textContent = r;
+    el = document.querySelector('#markSummary .ms-n'); if(el) el.textContent = n;
+  }
+  refreshSummary();
+  // 4) 导出 / 导入（解决 file:// 下 localStorage 易丢失的问题）
+  var exBtn = document.getElementById('exportMarks');
+  if(exBtn) exBtn.addEventListener('click', function(){
+    var d = load(); var out = {sheet:SHEET, exported:today(), marks:{}};
+    bars().forEach(function(bar){ var k = fullKey(bar.getAttribute('data-pid')); if(d[k]) out.marks[k] = d[k]; });
+    var blob = new Blob([JSON.stringify(out,null,2)], {type:'application/json'});
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'marks_' + SHEET + '.json'; a.click();
+  });
+  var imBtn = document.getElementById('importMarks');
+  if(imBtn) imBtn.addEventListener('click', function(){
+    var inp = document.createElement('input'); inp.type='file'; inp.accept='application/json';
+    inp.onchange = function(){
+      var f = inp.files[0]; if(!f) return;
+      var rd = new FileReader();
+      rd.onload = function(){
+        try{
+          var obj = JSON.parse(rd.result); var d = load(); var c = 0;
+          for(var k in obj.marks){ d[k] = obj.marks[k]; c++; }
+          save(d);
+          bars().forEach(function(bar){ paint(bar, d[fullKey(bar.getAttribute('data-pid'))]); });
+          refreshSummary();
+          alert('已导入 '+c+' 条标记');
+        }catch(err){ alert('导入失败：'+err.message); }
+      };
+      rd.readAsText(f);
+    };
+    inp.click();
+  });
+})();
+</script>
 </body>
 </html>
 
@@ -170,6 +304,13 @@
     <div class="block orig">
       <div class="blabel">原题</div>
       <p class="qtext">在此粘贴印刷体原题（数字用 <span class="num">9,950</span> 包裹）</p>
+      <div class="markbar" data-pid="SRC:K:orig">
+        <span class="mlabel">练习标记</span>
+        <button type="button" class="mbtn m-master" data-state="mastered">已掌握</button>
+        <button type="button" class="mbtn m-retry" data-state="retry">再练</button>
+        <button type="button" class="mbtn m-clear" data-state="none">清除</button>
+        <span class="mstate" data-role="state"></span>
+      </div>
     </div>
     <details class="ans">
       <summary>原题答案与解题过程</summary>
@@ -183,6 +324,13 @@
     <!-- 相似题：题目【直接显示】，不要写"相似题"标题 -->
     <div class="ex ex-sim">
       <p class="qtext">相似题正文（同考点、同难度；不要写"相似题"标题）</p>
+      <div class="markbar" data-pid="SRC:K:sim">
+        <span class="mlabel">练习标记</span>
+        <button type="button" class="mbtn m-master" data-state="mastered">已掌握</button>
+        <button type="button" class="mbtn m-retry" data-state="retry">再练</button>
+        <button type="button" class="mbtn m-clear" data-state="none">清除</button>
+        <span class="mstate" data-role="state"></span>
+      </div>
     </div>
     <details class="ans">
       <summary>相似题答案与解题过程</summary>
@@ -196,11 +344,19 @@
     <!-- 变式题：题目【直接显示】，不要写"变式题"标题 -->
     <div class="ex ex-var">
       <p class="qtext">变式题正文（换情境/条件；不要写"变式题"标题）</p>
+      <div class="markbar" data-pid="SRC:K:var">
+        <span class="mlabel">练习标记</span>
+        <button type="button" class="mbtn m-master" data-state="mastered">已掌握</button>
+        <button type="button" class="mbtn m-retry" data-state="retry">再练</button>
+        <button type="button" class="mbtn m-clear" data-state="none">清除</button>
+        <span class="mstate" data-role="state"></span>
+      </div>
     </div>
     <details class="ans">
       <summary>变式题答案与解题过程</summary>
       <div class="ansbody">
         <div class="kn-title var">变式题（换情境/条件，考查同一能力）</div>
+        <p style="margin:0 0 6px;color:#5d6879;font-size:14px;">说明：…</p>
         <ol><li>…</li></ol>
         <span class="final">答案：…</span>
       </div>

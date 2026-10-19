@@ -59,6 +59,14 @@ careful reading of the original does.
   (how to *draw* the diagram, not just describe it), see **§1b** below.
 - For tall/wide photos where small print is hard to read, crop regions with PIL and re-read to
   verify the exact wording and to confirm the bottom edge (no cut-off question).
+- **Phone photos carry an EXIF orientation tag. The Read tool honours it, but PIL does not** — so a
+  PIL crop of a rotated photo comes out sideways and unreadable. Always transpose first:
+  ```python
+  from PIL import Image, ImageOps
+  im = ImageOps.exif_transpose(Image.open(SRC))   # upright, real pixel size
+  ```
+  Do this before any cropping. Also re-check the bottom edge of the last band to confirm no problem
+  is cut off, and count the problems on the page (a full sheet often holds 4–6).
 
 ### 1b. Geometric figures — reproduce as inline SVG (not CSS boxes)
 
@@ -158,11 +166,60 @@ shape with inline **SVG** so the child can see and solve it straight from the pi
   months' files untouched. (If the same month recurs in a later year, `YYYYMM` differs, so it is a
   new file — append within that month as usual.)
 - Each `<section>` needs a visible `cnt` like `共 2 题 · 无图形` or `共 3 题`.
+- **Marking scaffold (every problem gets a marker bar):** set `<body data-sheet="{YYYYMM}">` (the
+  per-file namespace, e.g. `202610`), and append the marker bar below the problem text inside **each**
+  of the three blocks (`.block.orig`, `.ex.ex-sim`, `.ex.ex-var`):
+  ```html
+  <div class="markbar" data-pid="SRC:qno:type">
+    <span class="mlabel">练习标记</span>
+    <button type="button" class="mbtn m-master" data-state="mastered">已掌握</button>
+    <button type="button" class="mbtn m-retry" data-state="retry">再练</button>
+    <button type="button" class="mbtn m-clear" data-state="none">清除</button>
+    <span class="mstate" data-role="state"></span>
+  </div>
+  ```
+  `data-pid` must be **stable** so saved marks survive later appends: `SRC` = source image base
+  (drop spaces, keep the `微信…-①` circled digits), `qno` = problem number on that image, `type` ∈
+  `orig`/`sim`/`var`. The `worksheet_template.html` already ships this bar + the restore/summary
+  `<script>`; copy it verbatim. See **§7** for the full marking design.
 
 ### 6. Deliver
 
 - Open/preview the HTML with `present_files` so the user can review and print.
 - Briefly summarize what was extracted (problem counts, topics) in the reply. Mention the file path.
+
+### 7. 练习标记功能 (Practice-marking)
+
+让 Alyssa 练完某道题后能就地打标记，状态只有两种：**已掌握** / **再练**，并自动记住「当天练习过这道题」。
+纯前端实现，无需服务器；标记存在浏览器 `localStorage`，并支持导出/导入做二次备份。
+
+**数据组织 (data model)**
+- 存储键固定为 `avp_marks_v1`（localStorage 的 JSON 字符串）。
+- 结构：`{ "<SHEET>:<SRC>:<qno>:<type>": { state, dates }, ... }`
+  - `state`: `"mastered"`（已掌握）或 `"retry"`（再练）。
+  - `dates`: ISO 日期数组，如 `["2026-10-19","2026-10-22"]`，记录**每次**练习的日期；**同一天重复点击不重复记录**（去重取最后一个日期）。
+- 行的完整 key 由 `body[data-sheet]`（= `YYYYMM`）作前缀拼接，避免不同月份的本地文件共享存储时 key 冲突。
+- 例题：`202610:IMG_6291:4:orig` → 2026年10月、IMG_6291 这张图、第4题、原题块。
+
+**点击标记的交互流程**
+1. 每道题（原题 / 相似题 / 变式题）正文下方各有一条 `练习标记` 小工具条：`[已掌握] [再练] [清除]` 三按钮 + 状态展示。
+2. 点击「已掌握」或「再练」：写入/更新该 `data-pid` 的状态，把**今天**追加进 `dates`（同日去重），按钮高亮，状态行显示
+   `已掌握 · 最近练习 2026-10-19 · 共 2 次`，并刷新顶部汇总。
+3. 点击「清除」：删除该 key，状态行清空，汇总回退到「未标记」。
+4. 刷新/重开页面时，`<script>` 读取 `localStorage` 还原每个按钮的高亮与状态行 —— **已打的标记不会丢**。
+
+**顶部汇总条**：`已掌握 N · 再练 N · 未标记 N`，随每次点击实时更新，方便家长一眼看进度。
+
+**导出 / 导入（应对 file:// 下 localStorage 易丢失）**：工具栏增 `导出进度` / `导入进度` 两个按钮。
+- 导出：把当前表所有标记下载成 `marks_{SHEET}.json`。
+- 导入：选回该 json，合并进 `localStorage` 并刷新界面。
+建议家长每月导出一份留底，换电脑/清缓存后可一键恢复。
+
+**如何融入出同类题逻辑**
+- 模板 `worksheet_template.html` 已内含：标记条 CSS、顶部汇总 `<div id="markSummary">`、工具栏两个按钮、以及还原/汇总/导入导出的 `<script>`；新生成的表天然带标记功能。
+- 生成时**每道题的三个块都必须带上 `data-pid` 标记条**（见 §5 的 scaffold），且 `data-pid` 来自「源图+题号+类型」，是**稳定**的：
+  同一个月**后续追加**新图时，旧题的 `data-pid` 不变 → 之前打的标记继续有效；新题获得新 `data-pid`，互不干扰。
+- 已有旧表可用一次性的 DOM 迁移脚本补上标记条（即给每个块注入 `markbar` 并补 `<script>`），迁移后行为与新表一致。
 
 ## Rules & conventions
 
@@ -180,5 +237,7 @@ shape with inline **SVG** so the child can see and solve it straight from the pi
 
 ## Bundled resources
 
-- `assets/worksheet_template.html` — page shell + card skeleton (copy per problem).
+- `assets/worksheet_template.html` — page shell + card skeleton, **and the practice-marking scaffold** (marker-bar
+  CSS, summary banner, toolbar export/import buttons, and the restore/summary/import-export `<script>`). New sheets
+  generated from it are markable out of the box; see **§7**.
 - `scripts/verify_math.py` — deterministic checkers for digit-counting and rounding-boundary families.
