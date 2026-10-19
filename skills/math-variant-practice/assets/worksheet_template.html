@@ -40,10 +40,10 @@
   button.util:hover{background:var(--primary-soft); border-color:#c9dafd;}
   button.util:active{transform:translateY(1px);}
 
-  /* 练习标记 · 汇总条 */
+  /* 标记汇总条 */
   .marksum{display:flex; gap:14px; justify-content:center; flex-wrap:wrap;
            margin:10px 0 4px; font-size:13.5px; color:var(--muted);}
-  .marksum .ms-item{background:#fff; border:1px solid var(--line); border-radius:999px;
+  .marksum .ms-item{background:#fff; border:1px solid var(--line); border-radius:10px;
                     padding:5px 15px; box-shadow:var(--shadow);}
   .marksum b{color:#2b3550; font-size:15px; margin-left:4px;}
 
@@ -81,18 +81,19 @@
   .block.sim .num{color:#5a2fd0;}
   .block.var .num{color:#a35f05;}
 
-  /* 练习标记 · 每题底部标记条 */
+  /* 每题底部标记条 */
   .markbar{display:flex; align-items:center; gap:8px; flex-wrap:wrap;
-           margin-top:14px; padding-top:11px; border-top:1px dashed var(--line); font-size:13px;}
-  .markbar .mlabel{color:var(--muted); font-weight:600;}
-  .mbtn{font:inherit; font-size:13px; cursor:pointer; border-radius:999px; padding:4px 14px;
-        border:1px solid var(--line); background:#fff; color:#5d6879; transition:.12s;}
-  .mbtn:hover{border-color:#c9dafd;}
-  .mbtn.m-master.is-on{background:var(--ok-soft); color:var(--ok); border-color:var(--ok);}
-  .mbtn.m-retry.is-on{background:var(--var-soft); color:var(--var); border-color:var(--var);}
-  .mbtn.m-clear.is-on{background:#eef1f6; color:#5d6879; border-color:#cdd5e1;}
-  .mstate{color:var(--muted); font-size:12.5px;}
-  .mstate b{color:#2b3550; font-weight:600;}
+           margin-top:14px; padding-top:12px; border-top:1px dashed var(--line);}
+  .mbtn{font:inherit; font-size:13px; cursor:pointer; color:var(--muted);
+        background:#fff; border:1px solid var(--line); border-radius:9px;
+        padding:5px 14px; box-shadow:var(--shadow); transition:.15s; user-select:none;}
+  .mbtn:hover{background:var(--primary-soft); border-color:#c9dafd; color:var(--primary);}
+  .mbtn:active{transform:translateY(1px);}
+  /* 选中态：填色高亮，与另两个未选中的按钮明显区分 */
+  .mbtn.m-master.is-on{background:var(--ok-soft); color:var(--ok); border-color:var(--ok); box-shadow:none;}
+  .mbtn.m-retry.is-on{background:var(--var-soft); color:var(--var); border-color:var(--var); box-shadow:none;}
+  .mstate{color:var(--muted); font-size:12.5px; margin-left:2px;}
+  .mstate b{color:#2b3550; font-weight:600; font-variant-numeric:tabular-nums;}
 
   details.ans{
     margin-top:12px; border:1px solid var(--line2); border-radius:12px;
@@ -182,11 +183,12 @@
 
 <script>
 (function(){
-  /* ===== 练习标记功能 =====
+  /* ===== 练习状态标记功能 =====
      数据存放：localStorage 键 "avp_marks_v1"，值为对象：
-       { "<SHEET>:<SRC>:<qno>:<type>": { state:"mastered"|"retry", dates:["2026-10-19", ...] }, ... }
+       { "<SHEET>:<SRC>:<qno>:<type>": { state:"mastered"|"retry", count:N, dates:["2026-10-19", ...] }, ... }
      - state 为当前标记（已掌握 mastered / 再练 retry）
-     - dates 为练习日期历史（ISO，当天重复点击不重复记录）
+     - count 为已掌握/再练 累计点击次数（每次点击 +1，跨状态切换也累加）
+     - dates 为每次练习的日期（ISO，每次点击都追加一条，用于"最近练习"）
      每个题块的 data-pid 格式：<SRC>:<qno>:<type>（type ∈ orig/sim/var）
      整张表用 body[data-sheet] 作命名空间前缀，避免不同月份的本地文件共享存储时冲突。 */
   var SHEET = (document.body.getAttribute('data-sheet') || 'default').trim();
@@ -199,22 +201,21 @@
   }
   function bars(){ return document.querySelectorAll('.markbar'); }
   function fullKey(pid){ return SHEET + ':' + pid; }
-  function fmtDates(arr){
-    if(!arr || !arr.length) return '';
-    return ' · 最近练习 <b>'+arr[arr.length-1]+'</b> · 共 '+arr.length+' 次';
+  function fmt(rec){
+    if(!rec || rec.state === 'none') return '';
+    var label = (rec.state === 'mastered') ? '已掌握' : '再练';
+    var cnt = (rec.count != null) ? rec.count : (rec.dates ? rec.dates.length : 0);
+    var last = (rec.dates && rec.dates.length) ? rec.dates[rec.dates.length-1] : '';
+    var s = label + ' · 共 <b>'+cnt+'</b> 次';
+    if(last) s += ' · 最近 '+last;
+    return s;
   }
   function paint(bar, rec){
     var state = (rec && rec.state) ? rec.state : 'none';
-    var dates = (rec && rec.dates) ? rec.dates : [];
     bar.querySelectorAll('.mbtn').forEach(function(b){
       b.classList.toggle('is-on', b.getAttribute('data-state') === state);
     });
-    var st = bar.querySelector('.mstate');
-    if(state === 'none'){ st.innerHTML = ''; }
-    else {
-      var label = (state === 'mastered') ? '已掌握' : '再练';
-      st.innerHTML = label + fmtDates(dates);
-    }
+    bar.querySelector('.mstate').innerHTML = fmt(rec);
   }
   // 1) 还原已有标记
   var data = load();
@@ -228,11 +229,11 @@
       var d = load();
       if(state === 'none'){ delete d[key]; }
       else {
-        var rec = d[key] || {state:state, dates:[]};
+        var rec = d[key] || {state:state, count:0, dates:[]};
         rec.state = state;
+        rec.count = (rec.count || 0) + 1;          /* 每次点击 +1，累计练习次数 */
         if(!rec.dates) rec.dates = [];
-        var t = today();
-        if(rec.dates[rec.dates.length-1] !== t) rec.dates.push(t); // 当天不重复记录
+        rec.dates.push(today());                    /* 记录每次练习日期 */
         d[key] = rec;
       }
       save(d);
@@ -305,8 +306,7 @@
       <div class="blabel">原题</div>
       <p class="qtext">在此粘贴印刷体原题（数字用 <span class="num">9,950</span> 包裹）</p>
       <div class="markbar" data-pid="SRC:K:orig">
-        <span class="mlabel">练习标记</span>
-        <button type="button" class="mbtn m-master" data-state="mastered">已掌握</button>
+                <button type="button" class="mbtn m-master" data-state="mastered">已掌握</button>
         <button type="button" class="mbtn m-retry" data-state="retry">再练</button>
         <button type="button" class="mbtn m-clear" data-state="none">清除</button>
         <span class="mstate" data-role="state"></span>
@@ -325,8 +325,7 @@
     <div class="ex ex-sim">
       <p class="qtext">相似题正文（同考点、同难度；不要写"相似题"标题）</p>
       <div class="markbar" data-pid="SRC:K:sim">
-        <span class="mlabel">练习标记</span>
-        <button type="button" class="mbtn m-master" data-state="mastered">已掌握</button>
+                <button type="button" class="mbtn m-master" data-state="mastered">已掌握</button>
         <button type="button" class="mbtn m-retry" data-state="retry">再练</button>
         <button type="button" class="mbtn m-clear" data-state="none">清除</button>
         <span class="mstate" data-role="state"></span>
@@ -345,8 +344,7 @@
     <div class="ex ex-var">
       <p class="qtext">变式题正文（换情境/条件；不要写"变式题"标题）</p>
       <div class="markbar" data-pid="SRC:K:var">
-        <span class="mlabel">练习标记</span>
-        <button type="button" class="mbtn m-master" data-state="mastered">已掌握</button>
+                <button type="button" class="mbtn m-master" data-state="mastered">已掌握</button>
         <button type="button" class="mbtn m-retry" data-state="retry">再练</button>
         <button type="button" class="mbtn m-clear" data-state="none">清除</button>
         <span class="mstate" data-role="state"></span>
