@@ -2,6 +2,7 @@
 name: math-variant-practice
 description: "Generate similar-and-variant (相似题 + 变式题) practice worksheets from a child's math homework photos. Use when the user sends handwritten or printed math homework images (HEIC/PNG/JPG, e.g. Alyssa's schoolwork) and asks to extract the printed problems only and produce 举一反三 practice: for each problem, a 相似题 (same knowledge point and difficulty) and a 变式题 (changed scenario or conditions, same ability), each with 考点, a final answer, and a step-by-step solution, delivered as an accumulating HTML worksheet. Covers elementary and middle-school topics such as rounding, page-number digit counting, and word problems."
 agent_created: true
+version: 1.1.0
 ---
 
 # Math Variant Practice (数学同类练习 / 举一反三)
@@ -29,16 +30,16 @@ are appended to it.
 
 This skill runs correctly under any of the vision-capable models below — quality differences are
 **small** for typical clean homework photos (the reading and the generated math are both front-line).
-Pick by robustness / cost / difficulty need:
+Pick by robustness / cost / difficulty need, in priority order:
 
-- **Hy3 (default):** already proven on Alyssa's real photos (IMG_5949 / IMG_5950 extracted cleanly and
-  the full pipeline ran without error). Zero-switch default — keep using it unless a specific need arises.
-- **DeepSeek-V4.1-Flash:** native multimodal, strongest at reading typed/printed text from scans & forms
-  (DocVQA ~95.6), cheap & fast. Best when you want to **bulk-rerun at low cost** or the sheet is a dense
-  printed worksheet/table.
-- **Kimi K3:** native multimodal, turns on maximum reasoning effort by default; among the strongest at
-  multimodal math (MathVision ~97.8, OmniDocBench ~91.1). Best when a problem has a **fine figure or is
-  unusual/ambiguous** and you want the lowest chance of a mistake.
+1. **Hy4.1 flash (default, 第一优先级):** default model for this skill — use it first unless a
+   specific need arises.
+2. **DeepSeek-V4.1-Flash (second priority, 第二优先级):** native multimodal, strongest at reading typed/printed text from scans & forms
+   (DocVQA ~95.6), cheap & fast. Best when you want to **bulk-rerun at low cost** or the sheet is a dense
+   printed worksheet/table.
+3. **Kimi K3 (third priority, 第三优先级):** native multimodal, turns on maximum reasoning effort by default; among the strongest at
+   multimodal math (MathVision ~97.8, OmniDocBench ~91.1). Best when a problem has a **fine figure or is
+   unusual/ambiguous** and you want the lowest chance of a mistake.
 
 **One caveat that holds for every model** (this is the only failure mode that *propagates*): always skim
 the extracted **原题** first. `verify_math.py` only backstops two families (page-digit counting, rounding

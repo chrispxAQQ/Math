@@ -14,6 +14,7 @@ Math/
 └── skills/
     └── math-variant-practice/ # WorkBuddy 技能：数学同类练习 / 举一反三
         ├── SKILL.md
+        ├── CHANGELOG.md
         ├── assets/
         │   └── worksheet_template.html
         └── scripts/
@@ -57,4 +58,14 @@ python3 skills/math-variant-practice/scripts/verify_math.py round 876000 thousan
 
 ## 模型选择
 
-技能在任意支持视觉的模型下均可正常运行（Hy3 / DeepSeek-V4.1-Flash / Kimi K3），差异很小；详见 `skills/math-variant-practice/SKILL.md` 的「模型选择」一节。唯一会传导放大的失败点是**原题数字被读错**，因此生成前请务必核对提取出的原题。
+技能在任意支持视觉的模型下均可正常运行，按以下优先级调用：
+
+1. **Hy4.1 flash**（默认 / 第一优先级）
+2. **DeepSeek-V4.1-Flash**（第二优先级）
+3. **Kimi K3**（第三优先级）
+
+详见 `skills/math-variant-practice/SKILL.md` 的「模型选择」一节。唯一会传导放大的失败点是**原题数字被读错**，因此生成前请务必核对提取出的原题。
+
+## 版本
+
+当前版本：**v1.1.0** —— 变更记录见 [`skills/math-variant-practice/CHANGELOG.md`](skills/math-variant-practice/CHANGELOG.md)。
